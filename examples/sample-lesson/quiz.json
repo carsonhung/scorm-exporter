@@ -1,0 +1,28 @@
+{
+  "questions": [
+    {
+      "text": "What drives the water cycle?",
+      "options": ["The moon", "The sun", "The wind"],
+      "answer": 1,
+      "feedback": "Heat from the sun makes water evaporate."
+    },
+    {
+      "text": "What is condensation?",
+      "options": ["Vapour turning into liquid", "Liquid turning into vapour", "Rain falling"],
+      "answer": 0,
+      "feedback": "Vapour condenses into the drops that form clouds."
+    },
+    {
+      "text": "Which of these are precipitation?",
+      "options": ["Rain", "Fog over a lake", "Snow", "Hail"],
+      "answer": [0, 2, 3],
+      "feedback": "Precipitation is water that falls from clouds."
+    },
+    {
+      "text": "Plants give off water vapour. What is this called?",
+      "options": ["Collection", "Transpiration"],
+      "answer": 1,
+      "feedback": "Plants transpire through their leaves."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "ES2018", "lib": ["ES2018", "DOM", "DOM.Iterable"], "module": "ESNext", "moduleDetection": "legacy",
+    "types": [], "strict": true, "rootDir": "browser", "outDir": "dist/browser"
+  },
+  "include": ["browser"]
+}

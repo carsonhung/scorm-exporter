@@ -1,0 +1,13 @@
+{
+  "identifier": "sample-water-cycle",
+  "title": "The Water Cycle",
+  "version": "1.0",
+  "completion": "quiz",
+  "masteryScore": 75,
+  "pages": [
+    { "title": "Introduction", "file": "notes/introduction.md" },
+    { "title": "Key terms", "file": "terms.html" },
+    { "title": "Diagram", "file": "slides" },
+    { "title": "Quiz", "file": "quiz.json" }
+  ]
+}

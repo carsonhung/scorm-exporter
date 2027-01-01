@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" font-family="sans-serif" font-size="20">
+<rect width="800" height="420" fill="#e8f3fb"/><circle cx="90" cy="80" r="45" fill="#f6c445"/>
+<path d="M0 420V330H420L620 190L800 300V420Z" fill="#7aa667"/><rect y="330" width="400" height="90" fill="#3f83bf"/>
+<g fill="#fff"><circle cx="480" cy="90" r="38"/><circle cx="530" cy="75" r="45"/><circle cx="580" cy="92" r="36"/></g>
+<g stroke="#1c2430" stroke-width="3" fill="none"><path d="M200 320V150M192 165l8-15 8 15"/><path d="M540 130V215M532 200l8 15 8-15"/><path d="M560 285L420 360M437 360h-17l8-14"/></g>
+<text x="215" y="240">1 Evaporation</text><text x="450" y="35">2 Condensation</text><text x="560" y="165">3 Precipitation</text><text x="510" y="360">4 Collection</text>
+</svg>
