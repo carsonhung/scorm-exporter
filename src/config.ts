@@ -21,7 +21,7 @@ export interface LessonConfig {
 
 export const CONFIG_FILE = "scorm.json";
 /** Folder inside the package that holds the files this tool adds. */
-export const RESERVED_DIR = "_scorm";
+export const RESERVED_DIR = "_lesson";
 
 // Manifest identifiers are XML IDs: no spaces, and no leading digit.
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_.-]*$/;

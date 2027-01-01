@@ -7,7 +7,10 @@ export interface Issue {
   message: string;
 }
 
-const ADLCP = "http://www.adlnet.org/xsd/adlcp_rootv1p2";
+/** The attribute that marks a SCO, by version. Its namespace and its capital T both changed. */
+const SCO_12 = ["http://www.adlnet.org/xsd/adlcp_rootv1p2", "scormtype"] as const;
+const SCO_2004 = ["http://www.adlnet.org/xsd/adlcp_v1p3", "scormType"] as const;
+const VERSIONS_2004 = ["2004 4th Edition", "2004 3rd Edition"];
 
 /** Turns a manifest href into a path in the zip. Returns undefined for external URLs. */
 function hrefToPath(base: string, href: string): string | undefined {
@@ -21,7 +24,7 @@ function hrefToPath(base: string, href: string): string | undefined {
   }
 }
 
-/** Checks a SCORM 1.2 zip for the mistakes that stop an LMS from importing or launching it. */
+/** Checks a SCORM 1.2 or 2004 zip for the mistakes that stop an LMS from importing or launching it. */
 export function validatePackage(zip: Uint8Array): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue["level"], code: string, message: string): void => { issues.push({ level, code, message }); };
@@ -66,7 +69,12 @@ export function validatePackage(zip: Uint8Array): Issue[] {
 
   const all = (name: string): Element[] => Array.from(root.getElementsByTagNameNS("*", name));
   const version = all("schemaversion")[0]?.textContent?.trim();
-  if (version !== "1.2") add("error", "wrong-version", `schemaversion must be 1.2, found ${version || "nothing"}`);
+  const is2004 = VERSIONS_2004.includes(version ?? "");
+  const knownVersion = version === "1.2" || is2004;
+  if (!knownVersion) {
+    add("error", "wrong-version", `schemaversion must be "1.2" or "${VERSIONS_2004.join('" or "')}", found ${version || "nothing"}`);
+  }
+  const [scoNamespace, scoAttribute] = is2004 ? SCO_2004 : SCO_12;
 
   const seen = new Set<string>();
   for (const element of [root, ...all("organization"), ...all("item"), ...all("resource")]) {
@@ -100,8 +108,8 @@ export function validatePackage(zip: Uint8Array): Issue[] {
       add("error", "resource-missing", `An item points to a resource that does not exist: ${ref}`);
       continue;
     }
-    if (resource.getAttributeNS(ADLCP, "scormtype") !== "sco") {
-      add("warning", "not-a-sco", `Resource ${ref} is not marked adlcp:scormtype="sco", so its score will not be tracked`);
+    if (knownVersion && resource.getAttributeNS(scoNamespace, scoAttribute) !== "sco") {
+      add("warning", "not-a-sco", `Resource ${ref} is not marked adlcp:${scoAttribute}="sco" for this SCORM version, so its score will not be tracked`);
     }
     const href = resource.getAttribute("href");
     const launch = hrefToPath(packageBase + baseOf(resource), href ?? "");

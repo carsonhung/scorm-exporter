@@ -1,8 +1,8 @@
 # scorm-exporter
 
-Turns a folder of HTML, Markdown, slides, video and quizzes into a SCORM 1.2 zip that you can upload to Moodle or another LMS.
+Turns a folder of HTML, Markdown, slides, video and quizzes into a SCORM 1.2 or SCORM 2004 zip for Moodle or another LMS.
 
-**Testing status:** checked with automated tests and in a browser with a mock SCORM API that follows Moodle 4.5's published rules. It has not been uploaded to a real LMS yet.
+**Testing status:** checked with automated tests and in a browser with mock SCORM APIs based on Moodle 4.5's source code. Neither version been uploaded to a real LMS yet.
 
 ## Export a lesson
 
@@ -20,7 +20,20 @@ node dist/src/cli.js export path/to/lesson --out lesson.zip
 node dist/src/cli.js validate lesson.zip
 ```
 
-`npm run sample` exports [the sample lesson](examples/sample-lesson) to `out/sample-lesson.zip`. To try any zip in the mock LMS, run `npm run preview -- lesson.zip` and open http://localhost:4173.
+`npm run sample` exports [the sample lesson](examples/sample-lesson) in both versions to `out/`. To try any zip in the mock LMS, run `npm run preview -- lesson.zip` and open http://localhost:4173.
+
+## SCORM 1.2 or 2004?
+
+The same lesson folder works for both. Choose with `--format`:
+
+```sh
+node dist/src/cli.js export path/to/lesson --format scorm2004
+```
+
+- **`scorm12`** (default): use this for Moodle.
+- **`scorm2004`** (4th Edition): use this for an LMS that asks for it. Moodle's documentation says SCORM 2004 is not supported and that only some packages may appear to work, so try one on a test course first.
+
+In SCORM 2004, finishing and passing are separate. A failed quiz is reported as completed *and* failed.
 
 ## scorm.json
 
@@ -62,13 +75,15 @@ Every other file in the folder is packaged too, so remove anything private first
 With `launch`, the exporter adds the SCORM runtime to that page. Report results from your own script:
 
 ```js
-LessonScorm.session.reportQuiz(85); // sends the score, and passed or failed
-LessonScorm.session.complete();     // marks the lesson completed, with no score
+LessonTracker.session.reportQuiz(85); // sends the score, and passed or failed
+LessonTracker.session.complete();     // marks the lesson completed, with no score
 ```
 
-`session.location`, `session.getSuspendData()` and `session.setSuspendData(text)` (up to 4096 characters) store progress. Keep the launch page open for the whole lesson, because leaving it ends the session. A page that already has its own SCORM code is left unchanged.
+`session.place`, `session.loadProgress()` and `session.saveProgress(text)` store progress. Keep the text within 4096 characters so that it fits both versions. Keep the launch page open for the whole lesson, because leaving it ends the session. A page that already has its own SCORM code is left unchanged, and can only be exported as that version.
 
 ## Upload to Moodle
+
+Use a `scorm12` zip.
 
 1. Turn editing on in the course, choose **Add an activity or resource**, then **SCORM package**.
 2. Enter a name and upload the zip as it is. Do not unzip it.
@@ -84,7 +99,7 @@ If no score arrives, an administrator can turn on **Activate API debug and traci
 ```ts
 import { exportLesson, exportLessonToFile, validatePackage } from "scorm-exporter";
 
-const { zip, warnings } = await exportLesson("path/to/lesson"); // or pass a config as the second argument
+const { zip, warnings } = await exportLesson("path/to/lesson"); // options: { config, format: "scorm2004" }
 const issues = validatePackage(zip);
 ```
 
@@ -94,3 +109,14 @@ const issues = validatePackage(zip);
 - One SCO per package. `buildManifest` already accepts several.
 - The zip is built in memory, so very large videos are better hosted elsewhere.
 - The SCORM schema files (XSD) are not included. A strict package checker may ask for them.
+
+## Notes for later versions
+
+**SCORM 2004 edition.** The 4th Edition is the newest, and the parts used here are the same in the 3rd. Moodle's code treats both alike. Sequencing and navigation rules are left out, apart from the two settings that let an LMS start the lesson and leave its status to the lesson.
+
+**Tin Can (xAPI)** is not supported. To leave room for it:
+
+- lessons only use `Tracker` in `browser/tracker.ts`, which has no SCORM names. xAPI would be another `Backend`.
+- each package format has its own entry in `src/manifest.ts`. A Tin Can package uses `tincan.xml`. The validator would need its own checks.
+
+xAPI also needs a Learning Record Store (LRS) to receive the results. Moodle's SCORM documentation lists third-party plugins for Tin Can, such as `mod_tincanlaunch`. Check that a plugin supports your Moodle version before relying on it.

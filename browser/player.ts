@@ -1,22 +1,22 @@
-/* Shows the pages listed in lesson.js one at a time and reports progress through LessonScorm. */
+/* Shows the pages listed in lesson.js one at a time and reports progress through LessonTracker. */
 
 interface PlayerQuestion { text: string; options: string[]; answer: number[]; feedback?: string }
 interface PlayerPage { title: string; kind: "frame" | "image" | "video" | "quiz"; src?: string; questions?: PlayerQuestion[] }
-interface PlayerLesson { title: string; rule: "quiz" | "viewed" | "launched"; mastery: number | null; pages: PlayerPage[] }
+interface PlayerLesson { title: string; rule: "quiz" | "viewed" | "launched"; mastery: number | null; format: string; pages: PlayerPage[] }
 interface PlayerSession {
-  connected: boolean; review: boolean; status: string; location: string;
-  getSuspendData(): string; setSuspendData(value: string): boolean;
-  setScore(raw: number): boolean; reportQuiz(percent: number): boolean; complete(): boolean; save(): boolean;
+  connected: boolean; review: boolean; status: string; place: string;
+  loadProgress(): string; saveProgress(value: string): boolean;
+  reportScore(percent: number): boolean; reportQuiz(percent: number): boolean; complete(): boolean; save(): boolean;
 }
 
 (() => {
   const globals = window as unknown as {
     LESSON: PlayerLesson;
-    LessonScorm: { open(mastery: number | null): PlayerSession; session: PlayerSession | null };
+    LessonTracker: { open(format: string, mastery: number | null): PlayerSession; session: PlayerSession | null };
   };
   const lesson = globals.LESSON;
-  const session = globals.LessonScorm.open(lesson.mastery);
-  globals.LessonScorm.session = session;
+  const session = globals.LessonTracker.open(lesson.format, lesson.mastery);
+  globals.LessonTracker.session = session;
 
   const el = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
   const view = el("view");
@@ -31,12 +31,12 @@ interface PlayerSession {
 
   function restore(): void {
     try {
-      const saved = JSON.parse(session.getSuspendData() || "null") as { d: string; b: number[] } | null;
+      const saved = JSON.parse(session.loadProgress() || "null") as { d: string; b: number[] } | null;
       // Progress saved for a different number of pages cannot be matched up.
       if (!saved || saved.d.length !== lesson.pages.length || saved.b.length !== lesson.pages.length) return;
       done = [...saved.d].map((flag) => flag === "1");
       best = saved.b.map(Number);
-      const page = Number(session.location);
+      const page = Number(session.place);
       if (Number.isInteger(page) && page >= 0 && page < lesson.pages.length) current = page;
     } catch {
       console.warn("Saved progress could not be read, so the lesson starts again");
@@ -44,8 +44,8 @@ interface PlayerSession {
   }
 
   function store(): void {
-    session.location = String(current);
-    session.setSuspendData(JSON.stringify({ d: done.map((d) => (d ? "1" : "0")).join(""), b: best }));
+    session.place = String(current);
+    session.saveProgress(JSON.stringify({ d: done.map((d) => (d ? "1" : "0")).join(""), b: best }));
   }
 
   /** Overall percentage, or null until every quiz has been answered. An LMS may fail a student on a part score. */
@@ -142,7 +142,7 @@ interface PlayerSession {
       const percent = score();
       if (percent !== null && lesson.rule === "quiz") session.reportQuiz(percent);
       else {
-        if (percent !== null) session.setScore(percent);
+        if (percent !== null) session.reportScore(percent);
         session.save();
       }
       showResult();

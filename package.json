@@ -2,7 +2,7 @@
   "name": "scorm-exporter",
   "version": "0.1.0",
   "private": true,
-  "description": "Turn HTML, Markdown, slides, video and quizzes into SCORM 1.2 packages.",
+  "description": "Turn HTML, Markdown, slides, video and quizzes into SCORM 1.2 or SCORM 2004 packages.",
   "type": "module",
   "main": "./dist/src/index.js",
   "types": "./dist/src/index.d.ts",
@@ -21,7 +21,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.browser.json && node -e \"for (const f of ['player.html','player.css']) require('node:fs').copyFileSync('browser/'+f,'dist/browser/'+f)\"",
     "test": "npm run build && node --test \"dist/test/*.test.js\"",
-    "sample": "npm run build && node dist/src/cli.js export examples/sample-lesson --out out/sample-lesson.zip",
+    "sample": "npm run build && node dist/src/cli.js export examples/sample-lesson --format scorm12 --out out/sample-lesson-scorm12.zip && node dist/src/cli.js export examples/sample-lesson --format scorm2004 --out out/sample-lesson-scorm2004.zip",
     "preview": "npm run build && node dist/test/mock-lms.js"
   },
   "dependencies": {

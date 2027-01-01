@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { zipSync, type Zippable } from "fflate";
 import { marked } from "marked";
 import { CONFIG_FILE, RESERVED_DIR, parseConfig, type LessonConfig } from "./config.js";
-import { buildManifest, escapeXml, toHref } from "./manifest.js";
+import { MANIFEST_FILE, buildManifest, escapeXml, toHref, type PackageFormat } from "./manifest.js";
 import { parseQuiz, type Question } from "./quiz.js";
 import { validatePackage } from "./validate.js";
 
@@ -47,35 +47,39 @@ const text = (data: Uint8Array): string => new TextDecoder().decode(data);
 const bytes = (data: string): Uint8Array => new TextEncoder().encode(data);
 
 /** Adds the runtime to an HTML page byte for byte, so pages in any ASCII-based encoding survive. */
-function injectRuntime(html: Uint8Array, launch: string, config: LessonConfig): Uint8Array {
+function injectRuntime(html: Uint8Array, launch: string, config: LessonConfig, format: PackageFormat): Uint8Array {
   if ((html[0] === 0xff && html[1] === 0xfe) || (html[0] === 0xfe && html[1] === 0xff)) {
     throw new Error(`${launch} is UTF-16. Save it as UTF-8 first.`);
   }
   const source = Buffer.from(html).toString("latin1");
   const up = "../".repeat(launch.split("/").length - 1);
   const mastery = config.masteryScore === undefined ? "" : ` data-mastery="${config.masteryScore}"`;
-  const tag = `<script src="${up}${RESERVED_DIR}/scorm12.js" data-rule="${config.completion}"${mastery}></script>`;
+  const tag = `<script src="${up}${RESERVED_DIR}/tracker.js" data-format="${format}" data-rule="${config.completion}"${mastery}></script>`;
   const at = /<head(\s[^>]*)?>/i.exec(source) ?? /<html(\s[^>]*)?>/i.exec(source) ?? /<!doctype[^>]*>/i.exec(source);
   const cut = at ? at.index + at[0].length : source.startsWith("\xEF\xBB\xBF") ? 3 : 0;
   return Buffer.from(source.slice(0, cut) + tag + source.slice(cut), "latin1");
 }
 
-function prepareLaunch(files: Map<string, Uint8Array>, config: LessonConfig, warnings: string[]): string {
+function prepareLaunch(files: Map<string, Uint8Array>, config: LessonConfig, format: PackageFormat, warnings: string[]): string {
   const launch = config.launch!;
   const page = files.get(launch);
   if (!page) throw new Error(`Launch file not found: ${launch}`);
   if (!/\.html?$/i.test(launch)) throw new Error(`Launch file must be an HTML page: ${launch}`);
   const scripts = [...files].filter(([name]) => /\.(html?|m?js)$/i.test(name)).map(([, data]) => text(data));
   const mentions = (pattern: RegExp): boolean => scripts.some((source) => pattern.test(source));
-  if (mentions(/LMSInitialize|scorm12\.js/)) {
+  const own = { scorm12: mentions(/LMSInitialize/), scorm2004: mentions(/API_1484_11/) };
+  if (own.scorm12 || own.scorm2004) {
+    if (!own[format]) {
+      throw new Error(`This content has its own ${own.scorm12 ? "SCORM 1.2" : "SCORM 2004"} code, so it cannot be exported as ${format}`);
+    }
     warnings.push("This content already talks to SCORM, so the runtime was not added to the launch page");
   } else {
-    files.set(launch, injectRuntime(page, launch, config));
+    files.set(launch, injectRuntime(page, launch, config, format));
     if (config.completion === "quiz" && !mentions(/reportQuiz/)) {
-      warnings.push("No page calls LessonScorm.session.reportQuiz(score), so the LMS will never get a score");
+      warnings.push("No page calls LessonTracker.session.reportQuiz(score), so the LMS will never get a score");
     }
-    if (config.completion === "viewed" && !mentions(/LessonScorm\.session\.complete/)) {
-      warnings.push("No page calls LessonScorm.session.complete(), so the LMS will never mark this lesson complete");
+    if (config.completion === "viewed" && !mentions(/LessonTracker\.session\.complete/)) {
+      warnings.push("No page calls LessonTracker.session.complete(), so the LMS will never mark this lesson complete");
     }
   }
   return launch;
@@ -137,8 +141,17 @@ function preparePages(files: Map<string, Uint8Array>, config: LessonConfig): Pla
   return pages;
 }
 
-/** Builds a SCORM 1.2 zip in memory from a lesson folder. Reads scorm.json unless a config is given. */
-export async function exportLesson(folder: string, config?: LessonConfig): Promise<ExportResult> {
+export interface ExportOptions {
+  /** Used instead of the folder's scorm.json. */
+  config?: LessonConfig;
+  /** Default: "scorm12", the version that Moodle supports. */
+  format?: PackageFormat;
+}
+
+/** Builds a package in memory from a lesson folder. The same folder works for every format. */
+export async function exportLesson(folder: string, options: ExportOptions = {}): Promise<ExportResult> {
+  const format = options.format ?? "scorm12";
+  let config = options.config;
   const warnings: string[] = [];
   const files = await readFolder(folder, warnings);
   if (!config) {
@@ -159,17 +172,17 @@ export async function exportLesson(folder: string, config?: LessonConfig): Promi
 
   const asset = (name: string): Promise<Uint8Array> => readFile(join(BROWSER_DIR, name));
   let launch: string;
-  if (lesson.launch) launch = prepareLaunch(files, lesson, warnings);
+  if (lesson.launch) launch = prepareLaunch(files, lesson, format, warnings);
   else {
     const pages = preparePages(files, lesson);
-    const data = { title: lesson.title, rule: lesson.completion, mastery: lesson.masteryScore ?? null, pages };
+    const data = { title: lesson.title, rule: lesson.completion, mastery: lesson.masteryScore ?? null, format, pages };
     launch = `${RESERVED_DIR}/index.html`;
     files.set(launch, bytes(text(await asset("player.html")).replace("{{title}}", () => escapeXml(lesson.title))));
     files.set(`${RESERVED_DIR}/lesson.js`, bytes(`window.LESSON = ${JSON.stringify(data)};\n`));
     files.set(`${RESERVED_DIR}/player.js`, await asset("player.js"));
     files.set(`${RESERVED_DIR}/player.css`, await asset("player.css"));
   }
-  files.set(`${RESERVED_DIR}/scorm12.js`, await asset("scorm12.js"));
+  files.set(`${RESERVED_DIR}/tracker.js`, await asset("tracker.js"));
 
   const names = [...files.keys()].sort();
   const manifest = buildManifest({
@@ -178,22 +191,22 @@ export async function exportLesson(folder: string, config?: LessonConfig): Promi
       identifier: `${lesson.identifier}-sco1`, title: lesson.title, launch, files: names,
       ...(lesson.masteryScore === undefined ? {} : { masteryScore: lesson.masteryScore }),
     }],
-  });
+  }, format);
 
   // A fixed date makes the same input give the same zip.
   const mtime = new Date(2020, 0, 1);
-  const entries: Zippable = { "imsmanifest.xml": [bytes(manifest), { mtime }] };
+  const entries: Zippable = { [MANIFEST_FILE[format]]: [bytes(manifest), { mtime }] };
   for (const name of names) {
     entries[name] = [files.get(name)!, { mtime, level: STORED.has(extname(name).toLowerCase()) ? 0 : 6 }];
   }
   const zip = zipSync(entries);
   const errors = validatePackage(zip).filter((issue) => issue.level === "error");
   if (errors.length) throw new Error(`The package failed validation:\n- ${errors.map((e) => e.message).join("\n- ")}`);
-  return { zip, files: ["imsmanifest.xml", ...names], warnings };
+  return { zip, files: [MANIFEST_FILE[format], ...names], warnings };
 }
 
-export async function exportLessonToFile(folder: string, out: string, config?: LessonConfig): Promise<ExportResult> {
-  const result = await exportLesson(folder, config);
+export async function exportLessonToFile(folder: string, out: string, options: ExportOptions = {}): Promise<ExportResult> {
+  const result = await exportLesson(folder, options);
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, result.zip);
   return result;
