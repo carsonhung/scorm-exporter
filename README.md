@@ -120,3 +120,7 @@ const issues = validatePackage(zip);
 - each package format has its own entry in `src/manifest.ts`. A Tin Can package uses `tincan.xml`. The validator would need its own checks.
 
 xAPI also needs a Learning Record Store (LRS) to receive the results. Moodle's SCORM documentation lists third-party plugins for Tin Can, such as `mod_tincanlaunch`. Check that a plugin supports your Moodle version before relying on it.
+
+## License
+
+[MIT](LICENSE)
