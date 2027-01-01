@@ -2,7 +2,7 @@
 
 Turns a folder of HTML, Markdown, slides, video and quizzes into a SCORM 1.2 or SCORM 2004 zip for Moodle or another LMS.
 
-**Testing status:** checked with automated tests and in a browser with mock SCORM APIs based on Moodle 4.5's source code. Neither version been uploaded to a real LMS yet.
+**Testing status:** checked with automated tests and in a browser with mock SCORM APIs based on Moodle 4.5's source code. Neither version has been uploaded to a real LMS yet.
 
 ## Export a lesson
 
