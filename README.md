@@ -6,28 +6,21 @@ Turns a folder of HTML, Markdown, slides, video and quizzes into a SCORM 1.2 or 
 
 ## Export a lesson
 
-You need Node 22 or later. Set up once:
+You need Node 22 or later. Put the lesson in a folder with a `scorm.json` file, then run:
 
 ```sh
-npm install
-npm run build
+npx scorm-exporter export path/to/lesson --out lesson.zip
+npx scorm-exporter validate lesson.zip
 ```
 
-Put the lesson in a folder with a `scorm.json` file, then run:
-
-```sh
-node dist/src/cli.js export path/to/lesson --out lesson.zip
-node dist/src/cli.js validate lesson.zip
-```
-
-`npm run sample` exports [the sample lesson](examples/sample-lesson) in both versions to `out/`. To try any zip in the mock LMS, run `npm run preview -- lesson.zip` and open http://localhost:4173.
+In a copy of the [source](https://github.com/carsonhung/scorm-exporter), run `npm install` first. `npm run sample` then exports [the sample lesson](examples/sample-lesson) in both versions to `out/`. To try any zip in the mock LMS, run `npm run preview -- lesson.zip` and open http://localhost:4173.
 
 ## SCORM 1.2 or 2004?
 
 The same lesson folder works for both. Choose with `--format`:
 
 ```sh
-node dist/src/cli.js export path/to/lesson --format scorm2004
+npx scorm-exporter export path/to/lesson --format scorm2004
 ```
 
 - **`scorm12`** (default): use this for Moodle.
@@ -95,6 +88,10 @@ Use a `scorm12` zip.
 If no score arrives, an administrator can turn on **Activate API debug and tracing** in the SCORM package settings.
 
 ## Use it from code
+
+```sh
+npm install scorm-exporter
+```
 
 ```ts
 import { exportLesson, exportLessonToFile, validatePackage } from "scorm-exporter";

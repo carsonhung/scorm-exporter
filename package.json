@@ -1,7 +1,6 @@
 {
   "name": "scorm-exporter",
   "version": "0.1.0",
-  "private": true,
   "description": "Turn HTML, Markdown, slides, video and quizzes into SCORM 1.2 or SCORM 2004 packages.",
   "type": "module",
   "main": "./dist/src/index.js",
@@ -22,7 +21,8 @@
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.browser.json && node -e \"for (const f of ['player.html','player.css']) require('node:fs').copyFileSync('browser/'+f,'dist/browser/'+f)\"",
     "test": "npm run build && node --test \"dist/test/*.test.js\"",
     "sample": "npm run build && node dist/src/cli.js export examples/sample-lesson --format scorm12 --out out/sample-lesson-scorm12.zip && node dist/src/cli.js export examples/sample-lesson --format scorm2004 --out out/sample-lesson-scorm2004.zip",
-    "preview": "npm run build && node dist/test/mock-lms.js"
+    "preview": "npm run build && node dist/test/mock-lms.js",
+    "prepack": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && npm run build"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
@@ -33,5 +33,28 @@
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "author": "Carson Hung",
+  "files": [
+    "dist/src",
+    "dist/browser"
+  ],
+  "keywords": [
+    "scorm",
+    "scorm-1.2",
+    "scorm-2004",
+    "moodle",
+    "lms",
+    "elearning",
+    "exporter",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/carsonhung/scorm-exporter.git"
+  },
+  "homepage": "https://github.com/carsonhung/scorm-exporter#readme",
+  "bugs": {
+    "url": "https://github.com/carsonhung/scorm-exporter/issues"
+  }
 }
